@@ -1,0 +1,1877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="CreditPath — Know It. Build It. Own It. Financial Inclusion Hackathon 2026">
+    <title>CreditPath • Know It. Build It. Own It.</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap');
+
+        /* FIX 1: system_ui → system-ui (underscore was a typo) */
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .heading-font { font-family: 'Poppins', sans-serif; }
+        .hero-bg { background: linear-gradient(92deg, #0F172A 0%, #315adf 100%); }
+
+        .card-hover { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .card-hover:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px -10px rgba(249, 115, 22, 0.4);
+        }
+
+        .score-meter { animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+
+        .nav-link { position: relative; }
+        .nav-link:after {
+            content: '';
+            position: absolute;
+            width: 0; height: 3px;
+            bottom: -2px; left: 0;
+            background-color: #0EA5E9;
+            transition: width 0.3s ease;
+        }
+        .nav-link:hover:after { width: 100%; }
+
+        .quiz-option {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .quiz-option:hover { border-color: #0EA5E9; background-color: #EFF6FF; }
+        .quiz-option.selected {
+            background-color: #0EA5E9 !important;
+            color: white !important;
+            border-color: #0EA5E9 !important;
+        }
+        .quiz-option.correct-answer {
+            background-color: #22C55E !important;
+            color: white !important;
+            border-color: #22C55E !important;
+        }
+        .quiz-option.wrong-answer {
+            background-color: #EF4444 !important;
+            color: white !important;
+            border-color: #EF4444 !important;
+        }
+
+        /* FIX 14: Real animated confetti */
+        .confetti-piece {
+            position: fixed;
+            width: 10px; height: 10px;
+            pointer-events: none;
+            z-index: 9999;
+            animation: confetti-fall linear forwards;
+        }
+        @keyframes confetti-fall {
+            0%   { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+
+        .dark-card { background: #2d55d8; border: 1px solid #3359b1; }
+        .feedback-card { transition: all 0.3s ease; }
+        .correct { border-left: 6px solid #22C55E; }
+        .incorrect { border-left: 6px solid #EF4444; }
+
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #0EA5E9; border-radius: 20px; }
+
+        /* Learn section cards */
+        .learn-card { background: #2f57db; border: 1px solid #1a3c8b; transition: all 0.3s ease; }
+        .learn-card:hover { transform: translateY(-4px); border-color: #0EA5E9; }
+
+        /* Smooth scroll */
+        html { scroll-behavior: smooth; }
+
+        /* Portfolio & Calculator Additions */
+        .loan-card { background: #0F172A; border: 1px solid #29437f; transition: all 0.2s ease; }
+        .loan-card:hover { border-color: #0EA5E9; }
+        .overdue-badge { animation: blink 1.5s infinite; }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.5} }
+        .calc-step { animation: fadeInStep 0.3s ease; }
+        @keyframes fadeInStep { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+        .credit-card-visual {
+            background: linear-gradient(135deg, #294293 0%, #0EA5E9 100%);
+            border-radius: 16px; padding: 20px; position: relative; overflow: hidden;
+        }
+        .credit-card-visual::before {
+            content:''; position:absolute; top:-30px; right:-30px; width:120px; height:120px;
+            border-radius:50%; background:rgba(255,255,255,0.08);
+        }
+        .util-bar-green { background: linear-gradient(90deg, #22C55E, #16A34A); }
+        .util-bar-yellow { background: linear-gradient(90deg, #FDE047, #EAB308); }
+        .util-bar-red { background: linear-gradient(90deg, #F97316, #EF4444); }
+    </style>
+</head>
+<body class="bg-[#0F172A] text-white">
+
+    <!-- ===================== NAVBAR ===================== -->
+    <nav class="bg-[#0F172A] border-b-4 border-[#0EA5E9] sticky top-0 z-50 shadow-xl">
+        <div class="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
+            <div class="flex items-center gap-x-3">
+                <div class="w-10 h-10 bg-[#0EA5E9] rounded-2xl flex items-center justify-center text-xl shadow-inner font-bold">₹</div>
+                <div>
+                    <h1 class="heading-font text-2xl font-bold tracking-tight">CreditPath</h1>
+                    <p class="text-[10px] font-medium text-[#F97316] -mt-1">Know It. Build It. Own It.</p>
+                </div>
+                <span class="text-xs px-2.5 py-px bg-[#FDE047] text-[#1E40AF] font-bold rounded-3xl hidden sm:inline">Night Walkers</span>
+            </div>
+
+            <div class="hidden md:flex items-center gap-x-6 text-sm font-semibold">
+                <a onclick="navigateTo('hero')" class="nav-link cursor-pointer hover:text-[#0EA5E9]">HOME</a>
+                <a onclick="navigateTo('portfolio')" class="nav-link cursor-pointer hover:text-[#0EA5E9]">MY PORTFOLIO</a>
+                <a onclick="navigateTo('credit-calc')" class="nav-link cursor-pointer hover:text-[#0EA5E9]">CREDIT SCORE</a>
+                <a onclick="navigateTo('quiz')" class="nav-link cursor-pointer hover:text-[#0EA5E9]">QUIZ</a>
+                <a onclick="navigateTo('simulator')" class="nav-link cursor-pointer hover:text-[#0EA5E9]">SIMULATOR</a>
+                <a onclick="navigateTo('action')" class="nav-link cursor-pointer hover:text-[#0EA5E9]">ACTION PLAN</a>
+            </div>
+
+            <div class="flex items-center gap-x-4">
+                <div id="nav-profile-btn" onclick="showProfileModal()" class="flex items-center bg-[#1E40AF] text-white text-sm font-medium px-4 h-9 rounded-3xl cursor-pointer hover:bg-[#0EA5E9] transition-colors">
+                    <span id="nav-profile-name">Login / Sign Up 👋</span>
+                </div>
+                <button onclick="toggleMobileMenu()" class="md:hidden w-11 h-11 flex items-center justify-center text-2xl">
+                    <span id="hamburger-icon">☰</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- FIX 13: Added border-[#0EA5E9] color to mobile menu border -->
+        <div id="mobile-menu" class="hidden md:hidden px-6 pb-6 border-t border-[#0EA5E9] bg-[#0F172A]">
+            <div class="flex flex-col gap-y-2 text-base font-semibold pt-4">
+                <a onclick="navigateTo('hero');toggleMobileMenu()" class="py-2 px-4 hover:bg-[#1E40AF] rounded-3xl cursor-pointer">🏠 Home</a>
+                <a onclick="navigateTo('portfolio');toggleMobileMenu()" class="py-2 px-4 hover:bg-[#1E40AF] rounded-3xl cursor-pointer">📊 My Portfolio</a>
+                <a onclick="navigateTo('credit-calc');toggleMobileMenu()" class="py-2 px-4 hover:bg-[#1E40AF] rounded-3xl cursor-pointer">🧮 Credit Score</a>
+                <a onclick="navigateTo('quiz');toggleMobileMenu()" class="py-2 px-4 hover:bg-[#1E40AF] rounded-3xl cursor-pointer">📝 Credit Quiz</a>
+                <a onclick="navigateTo('learn');toggleMobileMenu()" class="py-2 px-4 hover:bg-[#1E40AF] rounded-3xl cursor-pointer">📚 Learn 101</a>
+                <a onclick="navigateTo('simulator');toggleMobileMenu()" class="py-2 px-4 hover:bg-[#1E40AF] rounded-3xl cursor-pointer">🎮 Score Simulator</a>
+                <a onclick="navigateTo('action');toggleMobileMenu()" class="py-2 px-4 hover:bg-[#1E40AF] rounded-3xl cursor-pointer">✅ Action Plan</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ===================== HERO ===================== -->
+    <section id="hero" class="hero-bg text-white pt-16 pb-20">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="grid md:grid-cols-2 gap-12 items-center">
+                <div class="space-y-7">
+                    <div class="inline-flex items-center gap-x-2 bg-white/20 backdrop-blur-md text-white text-sm font-bold px-6 py-2 rounded-3xl">
+                        🇮🇳 FINANCIAL INCLUSION HACKATHON • APRIL 2026
+                    </div>
+                    <h1 class="heading-font text-6xl md:text-7xl leading-none font-bold tracking-tight">CreditPath</h1>
+                    <p class="text-4xl md:text-5xl font-semibold text-[#FDE047] heading-font">Know It.<br>Build It.<br>Own It.</p>
+                    <p class="text-xl max-w-md leading-relaxed">190 million Indians still unbanked.<br>70% don't understand their credit score.<br>45% face loan rejections.</p>
+                    <div class="flex flex-wrap gap-4">
+                        <button onclick="navigateTo('quiz')" class="bg-[#0EA5E9] hover:bg-[#FDE047] hover:text-[#1E40AF] text-white text-xl font-bold px-10 py-5 rounded-3xl shadow-2xl transition-all duration-200 flex items-center gap-x-3">
+                            🚀 START JOURNEY
+                        </button>
+                        <button onclick="navigateTo('learn')" class="bg-white/10 hover:bg-white/20 text-white text-xl font-bold px-10 py-5 rounded-3xl transition-all duration-200">
+                            📚 Learn First
+                        </button>
+                    </div>
+                </div>
+                <div class="relative hidden md:block">
+                    <div class="bg-white/10 backdrop-blur-3xl rounded-3xl p-8 shadow-2xl border border-white/30">
+                        <div class="text-center mb-6">
+                            <div class="inline-flex bg-white text-[#1E40AF] text-5xl font-bold px-8 py-3 rounded-3xl items-center gap-x-3">
+                                750 <span class="text-[#22C55E] text-4xl">↑</span>
+                            </div>
+                            <p class="text-[#FDE047] mt-3 text-xl">Your future credit score</p>
+                        </div>
+                        <div class="grid grid-cols-3 gap-4 mt-6 text-center">
+                            <div class="bg-white/10 rounded-2xl p-4">
+                                <div class="text-2xl font-bold text-[#22C55E]">190M+</div>
+                                <div class="text-xs text-white/70 mt-1">Unbanked Indians</div>
+                            </div>
+                            <div class="bg-white/10 rounded-2xl p-4">
+                                <div class="text-2xl font-bold text-[#F97316]">70%</div>
+                                <div class="text-xs text-white/70 mt-1">Unaware of scores</div>
+                            </div>
+                            <div class="bg-white/10 rounded-2xl p-4">
+                                <div class="text-2xl font-bold text-[#EF4444]">45%</div>
+                                <div class="text-xs text-white/70 mt-1">Loan rejections</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== USER PORTFOLIO DASHBOARD ===================== -->
+    <section id="portfolio" class="py-16 bg-[#0F172A]">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="text-center mb-10">
+                <span class="px-4 py-1 bg-[#F97316] text-white text-xs font-bold rounded-3xl">MY FINANCIAL DASHBOARD</span>
+                <h2 class="text-4xl heading-font font-bold text-white mt-3">My Loan & Credit Portfolio</h2>
+                <p class="text-white/60 mt-2">Track all your active loans, credit cards, and upcoming installments in one place.</p>
+            </div>
+
+            <!-- Portfolio Summary Cards -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
+                <div class="bg-[#1E40AF] rounded-2xl p-5 text-center border border-[#2E5AC4]">
+                    <div id="pf-total-loans" class="text-4xl font-bold text-[#0EA5E9]">0</div>
+                    <div class="text-xs text-white/60 mt-1 font-medium">Active Loans</div>
+                </div>
+                <div class="bg-[#1E40AF] rounded-2xl p-5 text-center border border-[#2E5AC4]">
+                    <div id="pf-total-cards" class="text-4xl font-bold text-[#FDE047]">0</div>
+                    <div class="text-xs text-white/60 mt-1 font-medium">Credit Cards</div>
+                </div>
+                <div class="bg-[#1E40AF] rounded-2xl p-5 text-center border border-[#2E5AC4]">
+                    <div id="pf-overdue" class="text-4xl font-bold text-[#EF4444]">0</div>
+                    <div class="text-xs text-white/60 mt-1 font-medium">Overdue EMIs</div>
+                </div>
+                <div class="bg-[#1E40AF] rounded-2xl p-5 text-center border border-[#2E5AC4]">
+                    <div id="pf-monthly-emi" class="text-4xl font-bold text-[#22C55E]">₹0</div>
+                    <div class="text-xs text-white/60 mt-1 font-medium">Monthly Outflow</div>
+                </div>
+            </div>
+
+            <div class="grid lg:grid-cols-2 gap-8">
+                <!-- LOANS PANEL -->
+                <div class="bg-[#1E40AF] rounded-3xl p-6 border border-[#2E5AC4]">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-xl font-bold text-white">🏦 Active Loans</h3>
+                        <button onclick="openAddLoanModal()" class="bg-[#0EA5E9] hover:bg-[#0284C7] text-white text-sm font-bold px-4 py-2 rounded-2xl transition-colors">+ Add Loan</button>
+                    </div>
+                    <div id="loans-list" class="space-y-4">
+                        <div class="text-center text-white/40 py-8 text-sm">No loans added yet. Click "+ Add Loan" to begin tracking.</div>
+                    </div>
+                </div>
+
+                <!-- CREDIT CARDS PANEL -->
+                <div class="bg-[#1E40AF] rounded-3xl p-6 border border-[#2E5AC4]">
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-xl font-bold text-white">💳 Credit Cards</h3>
+                        <button onclick="openAddCardModal()" class="bg-[#FDE047] hover:bg-yellow-300 text-[#1E40AF] text-sm font-bold px-4 py-2 rounded-2xl transition-colors">+ Add Card</button>
+                    </div>
+                    <div id="cards-list" class="space-y-4">
+                        <div class="text-center text-white/40 py-8 text-sm">No credit cards added yet. Click "+ Add Card" to track utilization.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- UPCOMING INSTALLMENTS TIMELINE -->
+            <div class="bg-[#1E40AF] rounded-3xl p-6 border border-[#2E5AC4] mt-8">
+                <h3 class="text-xl font-bold text-white mb-6">📅 Upcoming & Overdue Installments</h3>
+                <div id="installments-timeline" class="space-y-3">
+                    <div class="text-center text-white/40 py-6 text-sm">Add loans or credit cards to see your installment calendar here.</div>
+                </div>
+            </div>
+
+            <!-- CREDIT HEALTH METER -->
+            <div class="bg-gradient-to-r from-[#0F172A] to-[#1E3A5F] rounded-3xl p-6 mt-8 border border-[#2E5AC4]">
+                <h3 class="text-lg font-bold text-white mb-4">📈 Portfolio Health Score</h3>
+                <div class="flex items-center gap-6">
+                    <div class="text-6xl font-bold heading-font" id="health-score-display">—</div>
+                    <div class="flex-1">
+                        <div class="h-4 bg-[#0F172A] rounded-full overflow-hidden mb-2">
+                            <div id="health-bar" class="h-4 rounded-full transition-all duration-700" style="width:0%"></div>
+                        </div>
+                        <p id="health-label" class="text-sm text-white/60">Add your loans and cards to calculate your financial health.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== CREDIT SCORE CALCULATOR ===================== -->
+    <section id="credit-calc" class="py-16 bg-[#1E40AF]">
+        <div class="max-w-5xl mx-auto px-6">
+            <div class="text-center mb-10">
+                <span class="px-4 py-1 bg-[#22C55E] text-white text-xs font-bold rounded-3xl">PERSONAL CREDIT SCORE</span>
+                <h2 class="text-4xl heading-font font-bold text-white mt-3">Credit Score Calculator</h2>
+                <p class="text-white/60 mt-2 max-w-xl mx-auto">Fill in your financial details to get an AI-estimated credit score and personalised improvement advice. Your data stays on your device.</p>
+            </div>
+
+            <!-- Multi-step form -->
+            <div class="bg-[#0F172A] rounded-3xl p-8 shadow-2xl">
+                <!-- Step Progress Bar -->
+                <div class="flex items-center mb-10 gap-2">
+                    <div class="calc-step-dot flex-1 text-center" data-step="1">
+                        <div class="w-8 h-8 rounded-full bg-[#0EA5E9] text-white text-sm font-bold flex items-center justify-center mx-auto mb-1">1</div>
+                        <div class="text-xs text-white/60">Personal</div>
+                    </div>
+                    <div class="flex-1 h-0.5 bg-[#1E40AF]" id="step-bar-1"></div>
+                    <div class="calc-step-dot flex-1 text-center" data-step="2">
+                        <div class="w-8 h-8 rounded-full bg-[#1E40AF] text-white text-sm font-bold flex items-center justify-center mx-auto mb-1" id="step-circle-2">2</div>
+                        <div class="text-xs text-white/60">Income & Bank</div>
+                    </div>
+                    <div class="flex-1 h-0.5 bg-[#1E40AF]" id="step-bar-2"></div>
+                    <div class="calc-step-dot flex-1 text-center" data-step="3">
+                        <div class="w-8 h-8 rounded-full bg-[#1E40AF] text-white text-sm font-bold flex items-center justify-center mx-auto mb-1" id="step-circle-3">3</div>
+                        <div class="text-xs text-white/60">Credit History</div>
+                    </div>
+                    <div class="flex-1 h-0.5 bg-[#1E40AF]" id="step-bar-3"></div>
+                    <div class="calc-step-dot flex-1 text-center" data-step="4">
+                        <div class="w-8 h-8 rounded-full bg-[#1E40AF] text-white text-sm font-bold flex items-center justify-center mx-auto mb-1" id="step-circle-4">4</div>
+                        <div class="text-xs text-white/60">Documents</div>
+                    </div>
+                    <div class="flex-1 h-0.5 bg-[#1E40AF]" id="step-bar-4"></div>
+                    <div class="calc-step-dot flex-1 text-center" data-step="5">
+                        <div class="w-8 h-8 rounded-full bg-[#1E40AF] text-white text-sm font-bold flex items-center justify-center mx-auto mb-1" id="step-circle-5">5</div>
+                        <div class="text-xs text-white/60">Result</div>
+                    </div>
+                </div>
+
+                <!-- STEP 1: Personal Info -->
+                <div id="calc-step-1" class="calc-step">
+                    <h3 class="text-xl font-bold text-white mb-6">👤 Personal Information</h3>
+                    <div class="grid md:grid-cols-2 gap-5">
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Full Name</label>
+                            <input id="calc-name" type="text" placeholder="e.g. Rahul Sharma" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9] transition-colors">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Date of Birth</label>
+                            <input id="calc-dob" type="date" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9] transition-colors">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Gender</label>
+                            <select id="calc-gender" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                                <option value="">Select gender</option>
+                                <option>Male</option><option>Female</option><option>Other</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Employment Type</label>
+                            <select id="calc-employment" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                                <option value="">Select type</option>
+                                <option>Salaried</option><option>Self-Employed</option><option>Business Owner</option><option>Student</option><option>Retired</option><option>Homemaker</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">City / State</label>
+                            <input id="calc-city" type="text" placeholder="e.g. Ahmedabad, Gujarat" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Marital Status</label>
+                            <select id="calc-marital" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                                <option value="">Select status</option>
+                                <option>Single</option><option>Married</option><option>Divorced</option><option>Widowed</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex justify-end mt-8">
+                        <button onclick="calcNextStep(2)" class="bg-[#0EA5E9] hover:bg-[#0284C7] text-white font-bold px-8 py-3 rounded-2xl transition-colors">Next → Income Details</button>
+                    </div>
+                </div>
+
+                <!-- STEP 2: Income & Bank -->
+                <div id="calc-step-2" class="calc-step hidden">
+                    <h3 class="text-xl font-bold text-white mb-6">🏦 Income & Bank Details</h3>
+                    <div class="grid md:grid-cols-2 gap-5">
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Monthly Income (₹)</label>
+                            <input id="calc-income" type="number" placeholder="e.g. 50000" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Monthly Expenses (₹)</label>
+                            <input id="calc-expenses" type="number" placeholder="e.g. 30000" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Primary Bank</label>
+                            <select id="calc-bank" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                                <option value="">Select bank</option>
+                                <option>SBI</option><option>HDFC Bank</option><option>ICICI Bank</option><option>Axis Bank</option><option>Kotak Mahindra</option><option>Bank of Baroda</option><option>Canara Bank</option><option>PNB</option><option>Union Bank</option><option>Yes Bank</option><option>Other</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Account Type</label>
+                            <select id="calc-account" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                                <option value="">Select type</option>
+                                <option>Savings Account</option><option>Current Account</option><option>Salary Account</option><option>Jan Dhan Account</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Avg. Monthly Balance (₹)</label>
+                            <input id="calc-balance" type="number" placeholder="e.g. 15000" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">UPI Transactions / Month</label>
+                            <select id="calc-upi" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                                <option value="">Select range</option>
+                                <option value="1">1–10 per month</option>
+                                <option value="2">11–30 per month</option>
+                                <option value="3">31–60 per month</option>
+                                <option value="4">60+ per month</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex justify-between mt-8">
+                        <button onclick="calcNextStep(1)" class="bg-white/10 hover:bg-white/20 text-white font-bold px-6 py-3 rounded-2xl transition-colors">← Back</button>
+                        <button onclick="calcNextStep(3)" class="bg-[#0EA5E9] hover:bg-[#0284C7] text-white font-bold px-8 py-3 rounded-2xl transition-colors">Next → Credit History</button>
+                    </div>
+                </div>
+
+                <!-- STEP 3: Credit History -->
+                <div id="calc-step-3" class="calc-step hidden">
+                    <h3 class="text-xl font-bold text-white mb-6">📊 Credit History</h3>
+                    <div class="grid md:grid-cols-2 gap-5">
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Number of Active Loans</label>
+                            <input id="calc-active-loans" type="number" min="0" max="20" placeholder="e.g. 2" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Number of Credit Cards</label>
+                            <input id="calc-cards-count" type="number" min="0" max="20" placeholder="e.g. 1" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Total Monthly EMI Outflow (₹)</label>
+                            <input id="calc-emi" type="number" placeholder="e.g. 12000" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Missed EMI Payments (last 12 months)</label>
+                            <input id="calc-missed" type="number" min="0" max="50" placeholder="e.g. 0" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Credit Card Utilization (%)</label>
+                            <input id="calc-util" type="number" min="0" max="100" placeholder="e.g. 25" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Loan Applications (last 6 months)</label>
+                            <input id="calc-inquiries" type="number" min="0" max="20" placeholder="e.g. 1" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Oldest Credit Account Age</label>
+                            <select id="calc-age" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                                <option value="0">No credit history</option>
+                                <option value="1">Less than 1 year</option>
+                                <option value="2">1–2 years</option>
+                                <option value="3">3–5 years</option>
+                                <option value="4">5–10 years</option>
+                                <option value="5">10+ years</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Any Loan Default or Write-off?</label>
+                            <select id="calc-default" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                                <option value="0">No</option>
+                                <option value="1">Yes – resolved</option>
+                                <option value="2">Yes – still outstanding</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex justify-between mt-8">
+                        <button onclick="calcNextStep(2)" class="bg-white/10 hover:bg-white/20 text-white font-bold px-6 py-3 rounded-2xl transition-colors">← Back</button>
+                        <button onclick="calcNextStep(4)" class="bg-[#0EA5E9] hover:bg-[#0284C7] text-white font-bold px-8 py-3 rounded-2xl transition-colors">Next → Documents</button>
+                    </div>
+                </div>
+
+                <!-- STEP 4: Documents (KYC) -->
+                <div id="calc-step-4" class="calc-step hidden">
+                    <h3 class="text-xl font-bold text-white mb-2">🪪 KYC & Document Details</h3>
+                    <p class="text-white/50 text-sm mb-6">We only use these details to estimate your score locally. We never store or transmit your ID numbers.</p>
+                    <div class="grid md:grid-cols-2 gap-5">
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">PAN Card Status</label>
+                            <select id="calc-pan" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                                <option value="0">Not available</option>
+                                <option value="1">Available but not linked</option>
+                                <option value="2">Linked with Aadhaar</option>
+                                <option value="3">Linked with Aadhaar + Bank</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Aadhaar Status</label>
+                            <select id="calc-aadhaar" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                                <option value="0">Not available</option>
+                                <option value="1">Available</option>
+                                <option value="2">Linked with bank account</option>
+                                <option value="3">Linked with bank + mobile</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">ITR Filed? (Income Tax Return)</label>
+                            <select id="calc-itr" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                                <option value="0">Never filed</option>
+                                <option value="1">Filed once</option>
+                                <option value="2">Filed 2–3 years</option>
+                                <option value="3">Filed 4+ years consistently</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Form 26AS / AIS available?</label>
+                            <select id="calc-form26" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                                <option value="0">No</option>
+                                <option value="1">Yes</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Do you own any property?</label>
+                            <select id="calc-property" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                                <option value="0">No</option>
+                                <option value="1">Yes – rented out</option>
+                                <option value="2">Yes – self-occupied</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-white/70 mb-2 font-medium">Insurance Policies</label>
+                            <select id="calc-insurance" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-5 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                                <option value="0">None</option>
+                                <option value="1">Term / Health insurance</option>
+                                <option value="2">LIC / Multiple policies</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="bg-[#1E40AF]/60 rounded-2xl p-4 mt-5 border border-[#2E5AC4]">
+                        <p class="text-xs text-white/60">🔒 <strong class="text-white">Privacy Notice:</strong> All data entered in this calculator is processed locally in your browser. No personally identifiable information is sent to any server. This tool provides an educational estimate — not an official CIBIL/credit bureau score.</p>
+                    </div>
+                    <div class="flex justify-between mt-8">
+                        <button onclick="calcNextStep(3)" class="bg-white/10 hover:bg-white/20 text-white font-bold px-6 py-3 rounded-2xl transition-colors">← Back</button>
+                        <button onclick="calculateCreditScore()" class="bg-[#22C55E] hover:bg-green-500 text-white font-bold px-8 py-3 rounded-2xl transition-colors">🧮 Calculate My Score</button>
+                    </div>
+                </div>
+
+                <!-- STEP 5: Result -->
+                <div id="calc-step-5" class="calc-step hidden">
+                    <div class="text-center">
+                        <div class="text-5xl mb-4" id="calc-result-emoji">📊</div>
+                        <h3 class="text-2xl font-bold text-white mb-1">Your Estimated Credit Score</h3>
+                        <p class="text-white/50 text-sm mb-6">Based on the information provided (educational estimate only)</p>
+
+                        <div class="inline-block bg-[#1E40AF] rounded-3xl px-12 py-8 mb-8 border border-[#2E5AC4]">
+                            <div id="calc-score-number" class="text-8xl font-bold heading-font text-[#0EA5E9]">—</div>
+                            <div id="calc-score-band" class="text-xl font-semibold mt-2">—</div>
+                        </div>
+
+                        <!-- Score breakdown -->
+                        <div class="grid md:grid-cols-2 gap-4 text-left mb-8" id="calc-breakdown">
+                        </div>
+
+                        <!-- Improvement tips -->
+                        <div class="bg-[#1E40AF] rounded-2xl p-6 text-left border border-[#2E5AC4]" id="calc-tips">
+                            <h4 class="font-bold text-white mb-3">💡 Personalised Improvement Tips</h4>
+                            <div id="calc-tips-list" class="space-y-2"></div>
+                        </div>
+
+                        <div class="flex gap-4 mt-8">
+                            <button onclick="calcNextStep(1)" class="flex-1 bg-white/10 hover:bg-white/20 text-white font-bold py-3 rounded-2xl transition-colors">🔄 Recalculate</button>
+                            <button onclick="navigateTo('simulator')" class="flex-1 bg-[#0EA5E9] hover:bg-[#0284C7] text-white font-bold py-3 rounded-2xl transition-colors">Try Simulator 🎮</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== ADD LOAN MODAL ===================== -->
+    <div id="add-loan-modal" class="hidden fixed inset-0 bg-black/80 z-[10001] items-center justify-center p-4" onclick="if(event.target.id==='add-loan-modal')closeAddLoanModal()">
+        <div class="bg-[#0F172A] border border-[#2E5AC4] rounded-3xl max-w-lg w-full p-8 shadow-2xl" onclick="event.stopPropagation()">
+            <h3 class="text-2xl font-bold text-white mb-6">🏦 Add Loan</h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="text-sm text-white/70 block mb-1">Loan Type</label>
+                    <select id="loan-type" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                        <option>Home Loan</option><option>Car Loan</option><option>Personal Loan</option><option>Education Loan</option><option>Gold Loan</option><option>Business Loan</option><option>Two-Wheeler Loan</option><option>Consumer Durable Loan</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-sm text-white/70 block mb-1">Lender / Bank</label>
+                        <input id="loan-lender" type="text" placeholder="e.g. HDFC Bank" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                    </div>
+                    <div>
+                        <label class="text-sm text-white/70 block mb-1">Total Loan Amount (₹)</label>
+                        <input id="loan-amount" type="number" placeholder="e.g. 500000" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-sm text-white/70 block mb-1">Monthly EMI (₹)</label>
+                        <input id="loan-emi" type="number" placeholder="e.g. 8500" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                    </div>
+                    <div>
+                        <label class="text-sm text-white/70 block mb-1">EMIs Remaining</label>
+                        <input id="loan-remaining" type="number" placeholder="e.g. 36" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-sm text-white/70 block mb-1">Next EMI Due Date</label>
+                        <input id="loan-due-date" type="date" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                    </div>
+                    <div>
+                        <label class="text-sm text-white/70 block mb-1">Interest Rate (% p.a.)</label>
+                        <input id="loan-rate" type="number" step="0.1" placeholder="e.g. 10.5" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-sm text-white/70 block mb-1">Missed EMIs (if any)</label>
+                    <input id="loan-missed" type="number" min="0" placeholder="0" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                </div>
+            </div>
+            <div class="flex gap-3 mt-6">
+                <button onclick="closeAddLoanModal()" class="flex-1 bg-white/10 text-white py-3 rounded-2xl font-semibold hover:bg-white/20">Cancel</button>
+                <button onclick="saveLoan()" class="flex-1 bg-[#0EA5E9] text-white py-3 rounded-2xl font-bold hover:bg-[#0284C7]">Save Loan ✓</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== ADD CARD MODAL ===================== -->
+    <div id="add-card-modal" class="hidden fixed inset-0 bg-black/80 z-[10001] items-center justify-center p-4" onclick="if(event.target.id==='add-card-modal')closeAddCardModal()">
+        <div class="bg-[#0F172A] border border-[#2E5AC4] rounded-3xl max-w-lg w-full p-8 shadow-2xl" onclick="event.stopPropagation()">
+            <h3 class="text-2xl font-bold text-white mb-6">💳 Add Credit Card</h3>
+            <div class="space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-sm text-white/70 block mb-1">Bank / Issuer</label>
+                        <select id="card-bank" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                            <option>HDFC Bank</option><option>SBI Card</option><option>ICICI Bank</option><option>Axis Bank</option><option>Kotak Mahindra</option><option>IndusInd</option><option>Yes Bank</option><option>RBL Bank</option><option>Amex</option><option>Other</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-sm text-white/70 block mb-1">Card Name / Type</label>
+                        <input id="card-name" type="text" placeholder="e.g. Regalia, Platinum" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-sm text-white/70 block mb-1">Credit Limit (₹)</label>
+                        <input id="card-limit" type="number" placeholder="e.g. 100000" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                    </div>
+                    <div>
+                        <label class="text-sm text-white/70 block mb-1">Current Outstanding (₹)</label>
+                        <input id="card-outstanding" type="number" placeholder="e.g. 25000" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-sm text-white/70 block mb-1">Minimum Due (₹)</label>
+                        <input id="card-min-due" type="number" placeholder="e.g. 2000" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                    </div>
+                    <div>
+                        <label class="text-sm text-white/70 block mb-1">Bill Due Date (day of month)</label>
+                        <input id="card-due-day" type="number" min="1" max="31" placeholder="e.g. 15" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white placeholder-white/30 rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-sm text-white/70 block mb-1">Status</label>
+                    <select id="card-status" class="w-full bg-[#1E40AF] border border-[#2E5AC4] text-white rounded-2xl px-4 py-3 focus:outline-none focus:border-[#0EA5E9]">
+                        <option value="current">Payment is current</option>
+                        <option value="minpaid">Only minimum paid last month</option>
+                        <option value="overdue">Payment overdue</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex gap-3 mt-6">
+                <button onclick="closeAddCardModal()" class="flex-1 bg-white/10 text-white py-3 rounded-2xl font-semibold hover:bg-white/20">Cancel</button>
+                <button onclick="saveCard()" class="flex-1 bg-[#FDE047] text-[#1E40AF] py-3 rounded-2xl font-bold hover:bg-yellow-300">Save Card ✓</button>
+            </div>
+        </div>
+    </div>
+    <section id="quiz" class="py-16 bg-[#1E40AF]">
+        <div class="max-w-4xl mx-auto px-6">
+            <div class="text-center mb-12">
+                <span class="px-4 py-1 bg-[#FDE047] text-[#1E40AF] text-xs font-bold rounded-3xl">STEP 01 • AWARENESS</span>
+                <h2 class="text-4xl heading-font font-bold text-white mt-3">Credit Awareness Quiz</h2>
+            </div>
+
+            <div id="quiz-container" class="dark-card rounded-3xl p-8 shadow-inner">
+                <div class="flex justify-between items-center mb-6">
+                    <!-- FIX 7: Dynamic question count from JS, not hardcoded -->
+                    <div class="text-[#0EA5E9] font-semibold">
+                        Question <span id="current-q" class="text-3xl font-bold">1</span>
+                        <span class="text-white/50">/ <span id="total-q">5</span></span>
+                    </div>
+                    <div class="text-sm text-white/50 font-medium" id="quiz-timer"></div>
+                </div>
+
+                <!-- FIX 2: w-1/10 → w-[10%] (valid Tailwind arbitrary value) -->
+                <div class="h-3 bg-[#0F172A] rounded-3xl mb-8 overflow-hidden">
+                    <div id="quiz-progress" class="h-3 bg-[#0EA5E9] rounded-3xl transition-all duration-500" style="width: 20%"></div>
+                </div>
+
+                <div id="question-text" class="text-xl md:text-2xl font-medium leading-tight min-h-[80px]"></div>
+                <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-8"></div>
+                <div class="flex justify-between mt-10">
+                    <button onclick="prevQuestion()" id="prev-btn" class="px-8 py-4 text-lg font-semibold text-white/60 hover:text-white hidden">← Back</button>
+                    <button onclick="nextQuestion()" id="next-btn" class="ml-auto bg-[#0EA5E9] text-white px-10 py-4 rounded-3xl text-lg font-bold hover:bg-[#0284C7] transition-colors flex items-center gap-x-2">
+                        Next <span>→</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- FIX 5 & 6: Quiz result now shows emoji based on score, feedback list, and awareness text -->
+            <div id="quiz-result" class="hidden dark-card rounded-3xl p-8 md:p-12 text-center">
+                <div id="result-emoji" class="text-7xl mb-3">🎉</div>
+                <h3 class="text-3xl font-bold heading-font">Your Awareness Score</h3>
+                <div id="awareness-score" class="text-[100px] leading-none font-bold heading-font text-[#FDE047] my-2">0</div>
+                <p id="awareness-text" class="text-lg text-white/80 mb-8"></p>
+                <div id="feedback-list" class="max-h-[400px] overflow-y-auto space-y-4 text-left custom-scroll mb-8"></div>
+                <!-- FIX 12: Added Retake Quiz button -->
+                <div class="flex flex-col sm:flex-row gap-4">
+                    <button onclick="retakeQuiz()" class="flex-1 bg-white/20 hover:bg-white/30 text-white text-lg font-bold py-4 rounded-3xl transition-colors">
+                        🔁 Retake Quiz
+                    </button>
+                    <button onclick="finishQuiz()" class="flex-1 bg-[#0EA5E9] text-white text-lg font-bold py-4 rounded-3xl hover:bg-[#0284C7] transition-colors">
+                        CONTINUE TO SIMULATOR 🎮
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== FIX 4: LEARN SECTION ADDED ===================== -->
+    <section id="learn" class="py-16 bg-[#0F172A]">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="text-center mb-12">
+                <span class="px-4 py-1 bg-[#22C55E] text-white text-xs font-bold rounded-3xl">STEP 02 • EDUCATION</span>
+                <h2 class="text-4xl heading-font font-bold text-white mt-3">Credit Score 101</h2>
+                <p class="text-white/70 mt-3 text-lg">Everything you need to know — in simple words</p>
+            </div>
+
+            <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
+                <div class="learn-card rounded-3xl p-6">
+                    <div class="text-4xl mb-4">📊</div>
+                    <h3 class="text-xl font-bold text-[#FDE047] mb-2">What is a Credit Score?</h3>
+                    <p class="text-white/80 text-sm leading-relaxed">A credit score is a 3-digit number between <strong class="text-white">300 and 900</strong>. It tells banks how likely you are to repay a loan. The higher the score, the more banks trust you.</p>
+                    <div class="mt-4 bg-[#0F172A] rounded-2xl p-3 text-xs">
+                        <div class="flex justify-between mb-1"><span class="text-[#EF4444]">300–549</span><span>Poor — Loan usually rejected</span></div>
+                        <div class="flex justify-between mb-1"><span class="text-[#F97316]">550–649</span><span>Fair — High interest rates</span></div>
+                        <div class="flex justify-between mb-1"><span class="text-[#FDE047]">650–749</span><span>Good — Approved with okay rates</span></div>
+                        <div class="flex justify-between"><span class="text-[#22C55E]">750–900</span><span>Excellent — Best rates! ✅</span></div>
+                    </div>
+                </div>
+
+                <div class="learn-card rounded-3xl p-6">
+                    <div class="text-4xl mb-4">⚙️</div>
+                    <h3 class="text-xl font-bold text-[#FDE047] mb-2">What Affects Your Score?</h3>
+                    <div class="space-y-3 text-sm">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-2 bg-[#0EA5E9] rounded-full"></div>
+                            <span class="text-white/80"><strong class="text-white">35%</strong> — Paying bills on time</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-2 bg-[#22C55E] rounded-full"></div>
+                            <span class="text-white/80"><strong class="text-white">30%</strong> — How much credit you use</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-7 h-2 bg-[#FDE047] rounded-full"></div>
+                            <span class="text-white/80"><strong class="text-white">15%</strong> — Length of credit history</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-5 h-2 bg-[#F97316] rounded-full"></div>
+                            <span class="text-white/80"><strong class="text-white">10%</strong> — Types of credit</span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="w-4 h-2 bg-[#EF4444] rounded-full"></div>
+                            <span class="text-white/80"><strong class="text-white">10%</strong> — New credit applications</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="learn-card rounded-3xl p-6">
+                    <div class="text-4xl mb-4">🏦</div>
+                    <h3 class="text-xl font-bold text-[#FDE047] mb-2">What is CIBIL?</h3>
+                    <p class="text-white/80 text-sm leading-relaxed mb-3">CIBIL (TransUnion) is India's most popular credit bureau. They collect your loan and payment history from banks and give you a score. Over <strong class="text-white">2,500+ lenders</strong> in India use CIBIL scores.</p>
+                    <div class="bg-[#0F172A] rounded-2xl p-3 text-xs text-white/70">
+                        💡 <strong class="text-white">Tip:</strong> You can check your CIBIL score for free once a year at cibil.com
+                    </div>
+                </div>
+
+                <div class="learn-card rounded-3xl p-6">
+                    <div class="text-4xl mb-4">✅</div>
+                    <h3 class="text-xl font-bold text-[#FDE047] mb-2">How to Build Score Fast</h3>
+                    <ul class="text-sm text-white/80 space-y-2">
+                        <li class="flex gap-2"><span class="text-[#22C55E]">✓</span> Pay every bill and EMI on time</li>
+                        <li class="flex gap-2"><span class="text-[#22C55E]">✓</span> Keep credit card usage below 30%</li>
+                        <li class="flex gap-2"><span class="text-[#22C55E]">✓</span> Don't apply for too many loans at once</li>
+                        <li class="flex gap-2"><span class="text-[#22C55E]">✓</span> Keep old credit cards open</li>
+                        <li class="flex gap-2"><span class="text-[#22C55E]">✓</span> Mix credit types (card + loan)</li>
+                    </ul>
+                </div>
+
+                <div class="learn-card rounded-3xl p-6">
+                    <div class="text-4xl mb-4">❌</div>
+                    <h3 class="text-xl font-bold text-[#FDE047] mb-2">What Hurts Your Score</h3>
+                    <ul class="text-sm text-white/80 space-y-2">
+                        <li class="flex gap-2"><span class="text-[#EF4444]">✗</span> Missing EMI payments (even by 1 day)</li>
+                        <li class="flex gap-2"><span class="text-[#EF4444]">✗</span> Maxing out your credit card</li>
+                        <li class="flex gap-2"><span class="text-[#EF4444]">✗</span> Applying for 5 loans in one month</li>
+                        <li class="flex gap-2"><span class="text-[#EF4444]">✗</span> Closing your oldest credit account</li>
+                        <li class="flex gap-2"><span class="text-[#EF4444]">✗</span> Settling loans (not paying in full)</li>
+                    </ul>
+                </div>
+
+                <div class="learn-card rounded-3xl p-6">
+                    <div class="text-4xl mb-4">🕐</div>
+                    <h3 class="text-xl font-bold text-[#FDE047] mb-2">How Long Does It Take?</h3>
+                    <div class="space-y-3 text-sm">
+                        <div class="bg-[#0F172A] rounded-xl p-3">
+                            <span class="text-[#0EA5E9] font-bold">1–3 months:</span>
+                            <span class="text-white/80"> Fix payment history errors</span>
+                        </div>
+                        <div class="bg-[#0F172A] rounded-xl p-3">
+                            <span class="text-[#22C55E] font-bold">3–6 months:</span>
+                            <span class="text-white/80"> Start seeing score improve</span>
+                        </div>
+                        <div class="bg-[#0F172A] rounded-xl p-3">
+                            <span class="text-[#FDE047] font-bold">6–12 months:</span>
+                            <span class="text-white/80"> Reach 700+ with good habits</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-center">
+                <button onclick="navigateTo('simulator')" class="bg-[#0EA5E9] hover:bg-[#0284C7] text-white text-xl font-bold px-12 py-5 rounded-3xl transition-colors">
+                    Try Score Simulator 🎮
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== SIMULATOR ===================== -->
+    <section id="simulator" class="py-16 bg-[#1E40AF]">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="text-center mb-12">
+                <span class="px-4 py-1 bg-[#F97316] text-white text-xs font-bold rounded-3xl">STEP 03 • BUILD YOUR SCORE</span>
+                <h2 class="text-4xl heading-font font-bold text-white mt-3">Score Simulator</h2>
+                <p class="text-white/70 mt-2">Move the sliders to see how your decisions affect your CIBIL score</p>
+            </div>
+            <div class="grid lg:grid-cols-12 gap-8">
+                <div class="lg:col-span-5 bg-[#0F172A] rounded-3xl p-8 flex flex-col items-center justify-center">
+                    <div class="text-[#FDE047] text-sm font-bold tracking-widest mb-3">YOUR PROJECTED CIBIL SCORE</div>
+                    <div id="score-display" class="text-[110px] leading-none font-bold heading-font text-[#0EA5E9] score-meter">650</div>
+                    <div id="score-label" class="text-lg font-semibold mt-2 text-white/70">Good Score</div>
+                    <div class="w-full max-w-[320px] mt-4">
+                        <canvas id="score-chart" class="w-full"></canvas>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-7 space-y-6">
+                    <!-- Slider 1 -->
+                    <div class="dark-card rounded-3xl p-6 bg-[#0F172A]">
+                        <div class="flex justify-between mb-2 font-semibold flex-wrap gap-2">
+                            <div>💸 Late payment by <span id="late-val" class="text-[#F97316] font-bold">0</span> days</div>
+                            <div id="late-impact" class="text-[#22C55E] font-bold">0 pts</div>
+                        </div>
+                        <input type="range" id="late-slider" min="0" max="30" value="0" class="w-full accent-[#F97316]" oninput="updateSimulator()">
+                        <div class="flex justify-between text-xs text-white/50 mt-1"><span>On time ✅</span><span>30 days late ❌</span></div>
+                    </div>
+
+                    <!-- Slider 2 -->
+                    <div class="dark-card rounded-3xl p-6 bg-[#0F172A]">
+                        <div class="flex justify-between mb-2 font-semibold flex-wrap gap-2">
+                            <div>💳 Credit utilization at <span id="util-val" class="text-[#F97316] font-bold">10</span>%</div>
+                            <div id="util-impact" class="text-[#22C55E] font-bold">0 pts</div>
+                        </div>
+                        <input type="range" id="util-slider" min="10" max="90" value="10" class="w-full accent-[#F97316]" oninput="updateSimulator()">
+                        <div class="flex justify-between text-xs text-white/50 mt-1"><span>10% (Excellent)</span><span>90% (Danger)</span></div>
+                    </div>
+
+                    <!-- Slider 3 (bonus) -->
+                    <div class="dark-card rounded-3xl p-6 bg-[#0F172A]">
+                        <div class="flex justify-between mb-2 font-semibold flex-wrap gap-2">
+                            <div>📋 New loan applications: <span id="apps-val" class="text-[#F97316] font-bold">0</span></div>
+                            <div id="apps-impact" class="text-[#22C55E] font-bold">0 pts</div>
+                        </div>
+                        <input type="range" id="apps-slider" min="0" max="10" value="0" class="w-full accent-[#F97316]" oninput="updateSimulator()">
+                        <div class="flex justify-between text-xs text-white/50 mt-1"><span>None (Safe)</span><span>10 applications ❌</span></div>
+                    </div>
+
+                    <div class="bg-[#0F172A]/60 rounded-2xl p-4 text-sm text-white/70">
+                        💡 <strong class="text-white">Remember:</strong> Keep utilization under 30%, pay on time, and avoid applying for many loans at once.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== ACTION PLAN ===================== -->
+    <section id="action" class="py-16 bg-[#0F172A]">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="flex flex-wrap justify-between items-center mb-10 gap-4">
+                <div>
+                    <span class="px-4 py-1 bg-[#0EA5E9] text-white text-xs font-bold rounded-3xl">STEP 04 • ACT</span>
+                    <h2 class="text-4xl heading-font font-bold text-white mt-3">My Credit To-Do List</h2>
+                </div>
+                <select id="profile-select" onchange="loadTodos()" class="bg-[#1E40AF] border border-[#0EA5E9] rounded-3xl px-5 py-2 text-white font-semibold cursor-pointer">
+                    <option value="student">🎓 Student</option>
+                    <option value="firstjob" selected>💼 First-jobber</option>
+                </select>
+            </div>
+
+            <div class="bg-[#1E40AF] rounded-3xl p-8">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-sm text-white/60">Your Progress</span>
+                    <span id="todo-count-text" class="text-sm font-bold text-[#0EA5E9]">0 / 0 done</span>
+                </div>
+                <div class="h-4 bg-[#0F172A] rounded-3xl mb-8 overflow-hidden">
+                    <div id="todo-progress-bar" class="h-4 bg-[#0EA5E9] rounded-3xl transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <div id="todo-list" class="space-y-4"></div>
+            </div>
+        </div>
+         <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
+                <!-- Darshil Chavda - Leader -->
+                <div class="team-card dark-card rounded-3xl p-6 text-center relative">
+                    <div class="absolute -top-2 -right-2 bg-[#F97316] text-white text-[10px] font-bold px-4 py-1 rounded-3xl shadow-md">LEADER</div>
+                    <div class="mx-auto w-24 h-24 bg-gradient-to-br from-[#0EA5E9] to-[#F97316] rounded-3xl flex items-center justify-center text-5xl font-bold text-white shadow-inner mb-6">DC</div>
+                    <h3 class="text-2xl font-bold text-white">Darshil Chavda</h3>
+                    <p class="text-[#FDE047] font-semibold text-sm mt-1">Team Lead • Full Stack</p>
+                    <p class="text-white/60 text-xs mt-4">Visionary behind the entire platform architecture and user journey.</p>
+                </div>
+
+                <!-- Netra Odedra -->
+                <div class="team-card dark-card rounded-3xl p-6 text-center">
+                    <div class="mx-auto w-24 h-24 bg-gradient-to-br from-[#22C55E] to-[#0EA5E9] rounded-3xl flex items-center justify-center text-5xl font-bold text-white shadow-inner mb-6">NO</div>
+                    <h3 class="text-2xl font-bold text-white">Netra Odedra</h3>
+                    <p class="text-[#FDE047] font-semibold text-sm mt-1">UI/UX Designer</p>
+                    <p class="text-white/60 text-xs mt-4">Crafted every pixel to make finance feel friendly and approachable.</p>
+                </div>
+
+                <!-- Farish Bhesania -->
+                <div class="team-card dark-card rounded-3xl p-6 text-center">
+                    <div class="mx-auto w-24 h-24 bg-gradient-to-br from-[#FDE047] to-[#22C55E] rounded-3xl flex items-center justify-center text-5xl font-bold text-white shadow-inner mb-6">FB</div>
+                    <h3 class="text-2xl font-bold text-white">Farish Bhesania</h3>
+                    <p class="text-[#FDE047] font-semibold text-sm mt-1">Frontend Developer</p>
+                    <p class="text-white/60 text-xs mt-4">Brought the smooth animations and delightful interactions to life.</p>
+                </div>
+
+                <!-- Netra Goswami -->
+                <div class="team-card dark-card rounded-3xl p-6 text-center">
+                    <div class="mx-auto w-24 h-24 bg-gradient-to-br from-[#EF4444] to-[#F97316] rounded-3xl flex items-center justify-center text-5xl font-bold text-white shadow-inner mb-6">NG</div>
+                    <h3 class="text-2xl font-bold text-white">Netra Goswami</h3>
+                    <p class="text-[#FDE047] font-semibold text-sm mt-1">Content &amp; Research</p>
+                    <p class="text-white/60 text-xs mt-4">Ensured every word and financial fact is accurate and easy to understand.</p>
+                </div>
+
+                <!-- Ronak Chaudhary -->
+                <div class="team-card dark-card rounded-3xl p-6 text-center">
+                    <div class="mx-auto w-24 h-24 bg-gradient-to-br from-[#0EA5E9] to-[#A855F7] rounded-3xl flex items-center justify-center text-5xl font-bold text-white shadow-inner mb-6">RC</div>
+                    <h3 class="text-2xl font-bold text-white">Ronak Chaudhary</h3>
+                    <p class="text-[#FDE047] font-semibold text-sm mt-1">Backend &amp; Firebase</p>
+                    <p class="text-white/60 text-xs mt-4">Built secure auth, Firestore sync, and real-time data flow.</p>
+                </div>
+
+                <!-- Vatsal Zalavadia -->
+                <div class="team-card dark-card rounded-3xl p-6 text-center">
+                    <div class="mx-auto w-24 h-24 bg-gradient-to-br from-[#22C55E] to-[#FDE047] rounded-3xl flex items-center justify-center text-5xl font-bold text-white shadow-inner mb-6">VZ</div>
+                    <h3 class="text-2xl font-bold text-white">Vatsal Zalavadia</h3>
+                    <p class="text-[#FDE047] font-semibold text-sm mt-1">Product &amp; Testing</p>
+                    <p class="text-white/60 text-xs mt-4">Kept the user-first mindset and tested every edge case relentlessly.</p>
+                </div>
+            </div>
+
+            <div class="text-center mt-12 text-white/60 text-sm flex items-center justify-center gap-x-3">
+                <div class="flex-1 h-px bg-gradient-to-r from-transparent to-[#0EA5E9]"></div>
+                Built with ❤️ in 36 hours for Track 5: Financial Inclusion
+                <div class="flex-1 h-px bg-gradient-to-l from-transparent to-[#0EA5E9]"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================== FOOTER ===================== -->
+    <footer class="bg-[#0D1117] border-t border-[#1E40AF] py-10 text-center text-white/50 text-sm">
+        <div class="text-2xl mb-2">🌙</div>
+        <p class="font-bold text-white text-lg mb-1">CreditPath — by Night Walkers</p>
+        <p>Built for 36-Hour Hackathon 2026 • Track 5: Financial Inclusion</p>
+        <p class="mt-4 text-xs">Know It. Build It. Own It.</p>
+    </footer>
+
+    <!-- ===================== LOGIN MODAL ===================== -->
+    <div id="login-modal" class="hidden fixed inset-0 bg-black/80 z-[10000] items-center justify-center">
+        <div class="bg-white text-[#1E40AF] rounded-3xl max-w-md w-full mx-4 p-8 shadow-2xl">
+            <h2 class="text-3xl font-bold heading-font text-center mb-2">Welcome to CreditPath</h2>
+            <p class="text-center text-gray-500 mb-6 text-sm">Sign in to save your progress permanently</p>
+            <input id="email-input" type="email" placeholder="Email address" class="w-full px-5 py-4 rounded-3xl border border-gray-300 focus:border-[#0EA5E9] focus:outline-none mb-3 text-gray-800">
+            <input id="password-input" type="password" placeholder="Password (min 6 characters)" class="w-full px-5 py-4 rounded-3xl border border-gray-300 focus:border-[#0EA5E9] focus:outline-none mb-2 text-gray-800">
+            <p id="auth-error" class="text-red-500 text-sm text-center mb-4 hidden"></p>
+            <div class="flex gap-3">
+                <button onclick="handleLogin()" class="flex-1 bg-[#0EA5E9] text-white py-4 rounded-3xl font-semibold hover:bg-[#0284C7] transition-colors">Login</button>
+                <button onclick="handleSignUp()" class="flex-1 bg-white border-2 border-[#0EA5E9] text-[#0EA5E9] py-4 rounded-3xl font-semibold hover:bg-gray-50 transition-colors">Sign Up</button>
+            </div>
+            <p onclick="hideLoginModal()" class="text-center text-sm text-gray-400 mt-5 cursor-pointer hover:text-gray-600 transition-colors">Close ✕</p>
+        </div>
+    </div>
+
+    <!-- ===================== PROFILE MODAL ===================== -->
+    <div id="profile-modal" class="hidden fixed inset-0 bg-black/70 z-[9999] items-center justify-center" onclick="if(event.target.id==='profile-modal') hideProfileModal()">
+        <div class="bg-[#1E40AF] rounded-3xl max-w-sm w-full mx-4 p-8 shadow-xl" onclick="event.stopPropagation()">
+            <h3 class="text-2xl font-bold text-white mb-2 text-center">Account</h3>
+            <p id="profile-email" class="text-center text-white/60 text-sm mb-6"></p>
+            <button onclick="logout()" class="w-full bg-[#EF4444] text-white py-3 rounded-2xl font-bold hover:bg-red-600 mb-3 transition-colors">Logout</button>
+            <button onclick="hideProfileModal()" class="w-full bg-[#0EA5E9] text-white py-3 rounded-2xl font-bold hover:bg-[#0284C7] transition-colors">Close</button>
+        </div>
+    </div>
+
+    <!-- ===================== JAVASCRIPT ===================== -->
+    <script>
+        // ==================== FIREBASE CONFIG ====================
+        const firebaseConfig = {
+            apiKey: "AIzaSyAWDHWp3EED10khsxotfwNr4LnEfvAwptQ",
+            authDomain: "creditpath-nightwalkers.firebaseapp.com",
+            projectId: "creditpath-nightwalkers",
+            storageBucket: "creditpath-nightwalkers.firebasestorage.app",
+            messagingSenderId: "129732571527",
+            appId: "1:129732571527:web:ccacf382df1dd57222e322"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // ==================== AUTH FUNCTIONS ====================
+        function showLoginModal() {
+            document.getElementById('auth-error').classList.add('hidden');
+            document.getElementById('login-modal').classList.remove('hidden');
+            document.getElementById('login-modal').classList.add('flex');
+        }
+        function hideLoginModal() {
+            document.getElementById('login-modal').classList.add('hidden');
+            document.getElementById('login-modal').classList.remove('flex');
+        }
+        function showProfileModal() {
+            if (auth.currentUser) {
+                document.getElementById('profile-email').textContent = auth.currentUser.email;
+                document.getElementById('profile-modal').classList.remove('hidden');
+                document.getElementById('profile-modal').classList.add('flex');
+            } else {
+                showLoginModal();
+            }
+        }
+        function hideProfileModal() {
+            document.getElementById('profile-modal').classList.add('hidden');
+            document.getElementById('profile-modal').classList.remove('flex');
+        }
+
+        async function handleLogin() {
+            const email = document.getElementById('email-input').value.trim();
+            const password = document.getElementById('password-input').value;
+            const errEl = document.getElementById('auth-error');
+            if (!email || !password) { errEl.textContent = 'Please fill in both fields.'; errEl.classList.remove('hidden'); return; }
+            try {
+                await auth.signInWithEmailAndPassword(email, password);
+                hideLoginModal();
+            } catch(e) {
+                errEl.textContent = e.message;
+                errEl.classList.remove('hidden');
+            }
+        }
+
+        async function handleSignUp() {
+            const email = document.getElementById('email-input').value.trim();
+            const password = document.getElementById('password-input').value;
+            const errEl = document.getElementById('auth-error');
+            if (!email || !password) { errEl.textContent = 'Please fill in both fields.'; errEl.classList.remove('hidden'); return; }
+            if (password.length < 6) { errEl.textContent = 'Password must be at least 6 characters.'; errEl.classList.remove('hidden'); return; }
+            try {
+                const res = await auth.createUserWithEmailAndPassword(email, password);
+                await db.collection("users").doc(res.user.uid).set({
+                    quizScore: 0, todos: {}, streak: 1,
+                    lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                hideLoginModal();
+            } catch(e) {
+                errEl.textContent = e.message;
+                errEl.classList.remove('hidden');
+            }
+        }
+
+        function logout() {
+            auth.signOut();
+            hideProfileModal();
+            document.getElementById('nav-profile-name').textContent = "Login / Sign Up 👋";
+            localStorage.clear();
+            loadTodos();
+        }
+
+        auth.onAuthStateChanged(async (user) => {
+            if (user) {
+                const displayName = user.email.split('@')[0];
+                document.getElementById('nav-profile-name').textContent = `Hi, ${displayName} 👋`;
+                await loadUserData(user.uid);
+            }
+        });
+
+        // ==================== QUIZ DATA ====================
+        const quizQuestions = [
+            {
+                q: "What does your credit score primarily show?",
+                options: ["Your savings balance", "How reliably you repay debts", "Your monthly salary", "Social media followers"],
+                correct: 1,
+                didYouKnow: "A good credit score can lower your loan interest rates by 2–3% — saving you lakhs over time!"
+            },
+            {
+                q: "Which company manages the most popular credit score in India?",
+                options: ["RBI (Reserve Bank)", "CIBIL (TransUnion)", "NPCI", "Income Tax Dept"],
+                correct: 1,
+                didYouKnow: "CIBIL is used by 2,500+ lenders across India. Your score ranges from 300 to 900."
+            },
+            {
+                q: "What is the ideal credit utilization ratio to maintain a good score?",
+                options: ["Below 10%", "Below 30%", "Below 60%", "It doesn't matter"],
+                correct: 1,
+                didYouKnow: "Keeping utilization below 30% shows lenders you're not credit-hungry. Above 60% can hurt your score badly."
+            },
+            {
+                q: "How long does a missed payment stay on your credit report in India?",
+                options: ["6 months", "1 year", "3 years", "7 years"],
+                correct: 3,
+                didYouKnow: "Missed payments stay on your record for up to 7 years! Always pay at least the minimum amount due."
+            },
+            {
+                q: "Which action can IMPROVE your credit score?",
+                options: ["Closing your oldest credit card", "Applying for 5 loans at once", "Paying EMIs on time every month", "Maxing out your credit card limit"],
+                correct: 2,
+                didYouKnow: "Payment history accounts for 35% of your credit score — it's the most important factor!"
+            }
+        ];
+
+        let currentQuestionIndex = 0;
+        let userAnswers = [];
+
+        // FIX 7: Set total questions dynamically
+        function initQuiz() {
+            currentQuestionIndex = 0;
+            userAnswers = [];
+            document.getElementById('total-q').textContent = quizQuestions.length;
+            document.getElementById('quiz-container').classList.remove('hidden');
+            document.getElementById('quiz-result').classList.add('hidden');
+            renderQuestion();
+        }
+
+        function renderQuestion() {
+            const q = quizQuestions[currentQuestionIndex];
+            // FIX 3: Update progress bar dynamically
+            const pct = Math.round(((currentQuestionIndex + 1) / quizQuestions.length) * 100);
+            document.getElementById('quiz-progress').style.width = pct + '%';
+            document.getElementById('current-q').textContent = currentQuestionIndex + 1;
+            document.getElementById('question-text').innerHTML = `<span class="text-[#F97316]">Q${currentQuestionIndex + 1}.</span> ${q.q}`;
+
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            q.options.forEach((opt, idx) => {
+                const div = document.createElement('div');
+                div.className = 'quiz-option border-2 border-gray-200 bg-white rounded-2xl px-5 py-4 cursor-pointer text-[#1E40AF] font-medium text-sm';
+                div.innerHTML = `<span class="font-bold mr-2 text-[#0EA5E9]">${['A','B','C','D'][idx]}.</span> ${opt}`;
+                div.onclick = () => {
+                    document.querySelectorAll('.quiz-option').forEach(el => el.classList.remove('selected'));
+                    div.classList.add('selected');
+                    userAnswers[currentQuestionIndex] = idx;
+                };
+                // Restore selection if user came back
+                if (userAnswers[currentQuestionIndex] === idx) div.classList.add('selected');
+                container.appendChild(div);
+            });
+
+            const isLast = currentQuestionIndex === quizQuestions.length - 1;
+            document.getElementById('next-btn').textContent = isLast ? 'Finish Quiz ✓' : 'Next →';
+            document.getElementById('prev-btn').style.display = currentQuestionIndex === 0 ? 'none' : 'block';
+        }
+
+        function nextQuestion() {
+            if (userAnswers[currentQuestionIndex] === undefined) {
+                alert('Please select an answer before continuing!');
+                return;
+            }
+            if (currentQuestionIndex < quizQuestions.length - 1) {
+                currentQuestionIndex++;
+                renderQuestion();
+            } else {
+                showQuizResult();
+            }
+        }
+
+        function prevQuestion() {
+            if (currentQuestionIndex > 0) { currentQuestionIndex--; renderQuestion(); }
+        }
+
+        // FIX 5 & 6: Fully working quiz result with feedback and correct emoji
+        async function showQuizResult() {
+            document.getElementById('quiz-container').classList.add('hidden');
+            document.getElementById('quiz-result').classList.remove('hidden');
+
+            const correct = userAnswers.filter((a, i) => a === quizQuestions[i].correct).length;
+            const percent = Math.round((correct / quizQuestions.length) * 100);
+
+            document.getElementById('awareness-score').textContent = percent + '%';
+
+            // FIX 6: Dynamic emoji and message based on score
+            let emoji, message;
+            if (percent >= 80) { emoji = '🏆'; message = 'Excellent! You know your credit basics really well!'; }
+            else if (percent >= 60) { emoji = '😊'; message = 'Good job! A little more learning and you\'ll be a pro!'; }
+            else if (percent >= 40) { emoji = '📚'; message = 'Fair attempt! Check the "Did You Know?" answers below to learn more.'; }
+            else { emoji = '💪'; message = 'Don\'t worry — everyone starts somewhere. Read the Learn section and try again!'; }
+
+            document.getElementById('result-emoji').textContent = emoji;
+            document.getElementById('awareness-text').textContent = message;
+
+            // FIX 5: Populate feedback list with each question's result
+            const feedbackContainer = document.getElementById('feedback-list');
+            feedbackContainer.innerHTML = '';
+            quizQuestions.forEach((q, i) => {
+                const isCorrect = userAnswers[i] === q.correct;
+                const div = document.createElement('div');
+                div.className = `feedback-card rounded-2xl p-4 bg-[#0F172A] ${isCorrect ? 'correct' : 'incorrect'}`;
+                div.innerHTML = `
+                    <div class="flex items-start gap-3">
+                        <span class="text-xl mt-0.5">${isCorrect ? '✅' : '❌'}</span>
+                        <div>
+                            <p class="font-semibold text-sm text-white">${q.q}</p>
+                            ${!isCorrect ? `<p class="text-xs text-[#EF4444] mt-1">Your answer: <em>${q.options[userAnswers[i]] || 'Not answered'}</em></p>` : ''}
+                            <p class="text-xs text-[#22C55E] mt-1">Correct: <em>${q.options[q.correct]}</em></p>
+                            <p class="text-xs text-white/60 mt-2">💡 ${q.didYouKnow}</p>
+                        </div>
+                    </div>`;
+                feedbackContainer.appendChild(div);
+            });
+
+            if (percent >= 60) launchConfetti();
+
+            if (auth.currentUser) {
+                try {
+                    await db.collection("users").doc(auth.currentUser.uid).update({ quizScore: percent });
+                } catch(e) { console.log("Could not save score:", e.message); }
+            }
+        }
+
+        // FIX 12: Retake quiz function
+        function retakeQuiz() {
+            initQuiz();
+        }
+
+        function finishQuiz() { navigateTo('simulator'); }
+
+        // ==================== SIMULATOR ====================
+        let chartInstance = null;
+
+        function initSimulatorChart() {
+            const ctx = document.getElementById('score-chart');
+            if (!ctx) return;
+            // FIX 11: Destroy old chart before creating new one
+            if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Today', '1 month', '3 months', '6 months'],
+                    datasets: [{
+                        label: 'Score',
+                        data: [650, 665, 680, 710],
+                        borderColor: '#0EA5E9',
+                        backgroundColor: 'rgba(14,165,233,0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#0EA5E9',
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { min: 300, max: 900, grid: { color: 'rgba(255,255,255,0.1)' }, ticks: { color: '#94A3B8' } },
+                        x: { grid: { color: 'rgba(255,255,255,0.1)' }, ticks: { color: '#94A3B8' } }
+                    }
+                }
+            });
+            // FIX 8: Run updateSimulator on init to show correct values
+            updateSimulator();
+        }
+
+        function getScoreLabel(score) {
+            if (score >= 750) return '🟢 Excellent!';
+            if (score >= 650) return '🟡 Good';
+            if (score >= 550) return '🟠 Fair';
+            return '🔴 Poor';
+        }
+
+        function updateSimulator() {
+            let baseScore = 750;
+            const late = parseInt(document.getElementById('late-slider').value);
+            const util = parseInt(document.getElementById('util-slider').value);
+            const apps = parseInt(document.getElementById('apps-slider').value);
+
+            document.getElementById('late-val').textContent = late;
+            document.getElementById('util-val').textContent = util;
+            document.getElementById('apps-val').textContent = apps;
+
+            const lateImpact = late > 0 ? -Math.round(late * 4) : 0;
+            const utilImpact = util > 30 ? -Math.round((util - 30) * 2.5) : 0;
+            const appsImpact = apps > 0 ? -Math.round(apps * 8) : 0;
+
+            const fmtImpact = (val) => val === 0 ? '0 pts' : `${val > 0 ? '+' : ''}${val} pts`;
+            const impactColor = (val) => val < 0 ? 'text-[#EF4444]' : 'text-[#22C55E]';
+
+            document.getElementById('late-impact').textContent = fmtImpact(lateImpact);
+            document.getElementById('late-impact').className = `font-bold ${impactColor(lateImpact)}`;
+            document.getElementById('util-impact').textContent = fmtImpact(utilImpact);
+            document.getElementById('util-impact').className = `font-bold ${impactColor(utilImpact)}`;
+            document.getElementById('apps-impact').textContent = fmtImpact(appsImpact);
+            document.getElementById('apps-impact').className = `font-bold ${impactColor(appsImpact)}`;
+
+            const score = Math.max(300, Math.min(900, baseScore + lateImpact + utilImpact + appsImpact));
+            document.getElementById('score-display').textContent = score;
+            document.getElementById('score-label').textContent = getScoreLabel(score);
+
+            if (chartInstance) {
+                const s1 = Math.max(300, score - 20);
+                const s2 = Math.max(300, score - 8);
+                chartInstance.data.datasets[0].data = [baseScore, s1, s2, score];
+                chartInstance.update();
+            }
+        }
+
+        // ==================== TODOS ====================
+        const todosData = {
+            student: [
+                { id: 1, text: "🔗 Link your Aadhaar with your bank account" },
+                { id: 2, text: "💳 Apply for your first student credit card" },
+                { id: 3, text: "📅 Set up auto-pay for any bills you have" },
+                { id: 4, text: "📊 Check your CIBIL score for free at cibil.com" },
+                { id: 5, text: "📚 Complete the Credit Awareness Quiz above" }
+            ],
+            firstjob: [
+                { id: 1, text: "🏦 Get your salary account linked to CIBIL" },
+                { id: 2, text: "💳 Keep credit card usage below 30% of limit" },
+                { id: 3, text: "⏰ Set reminders for all EMI due dates" },
+                { id: 4, text: "📋 Check your credit report for any errors" },
+                { id: 5, text: "🚫 Avoid applying for multiple loans in one month" },
+                { id: 6, text: "💰 Start a small SIP to build financial discipline" }
+            ]
+        };
+
+        function loadTodos() {
+            const profile = document.getElementById('profile-select').value;
+            const todos = todosData[profile];
+            const saved = JSON.parse(localStorage.getItem(`todos_${profile}`)) || {};
+
+            const container = document.getElementById('todo-list');
+            container.innerHTML = '';
+            let doneCount = 0;
+
+            todos.forEach(t => {
+                const isDone = saved[t.id] || false;
+                if (isDone) doneCount++;
+                const el = document.createElement('div');
+                el.className = `flex items-center px-6 py-4 rounded-2xl border transition-all cursor-pointer ${isDone ? 'border-[#0EA5E9] bg-[#0EA5E9]/10' : 'border-white/20 hover:border-white/40'}`;
+                el.innerHTML = `
+                    <input type="checkbox" ${isDone ? 'checked' : ''} onchange="toggleTodo(${t.id}, '${profile}')" class="w-5 h-5 accent-[#0EA5E9] mr-4 cursor-pointer">
+                    <span class="${isDone ? 'line-through text-white/40' : 'text-white'} text-sm">${t.text}</span>`;
+                container.appendChild(el);
+            });
+
+            const pct = todos.length > 0 ? Math.round((doneCount / todos.length) * 100) : 0;
+            document.getElementById('todo-progress-bar').style.width = pct + '%';
+            document.getElementById('todo-count-text').textContent = `${doneCount} / ${todos.length} done`;
+        }
+
+        async function toggleTodo(id, profile) {
+            let saved = JSON.parse(localStorage.getItem(`todos_${profile}`)) || {};
+            saved[id] = !saved[id];
+            localStorage.setItem(`todos_${profile}`, JSON.stringify(saved));
+            if (auth.currentUser) {
+                try {
+                    await db.collection("users").doc(auth.currentUser.uid).update({ [`todos_${profile}.${id}`]: saved[id] });
+                } catch(e) { console.log("Could not sync todo:", e.message); }
+            }
+            loadTodos();
+        }
+
+        // FIX 9: loadUserData no longer hardcodes profile name
+        async function loadUserData(uid) {
+            try {
+                const snap = await db.collection("users").doc(uid).get();
+                const data = snap.data();
+                if (data) {
+                    // Restore todos for all profiles from Firebase
+                    ['student', 'firstjob'].forEach(profile => {
+                        const key = `todos_${profile}`;
+                        if (data[key]) {
+                            localStorage.setItem(key, JSON.stringify(data[key]));
+                        }
+                    });
+                    loadTodos();
+                }
+            } catch(e) { console.log("Could not load user data:", e.message); }
+        }
+
+        // ==================== NAVIGATION ====================
+        function navigateTo(id) {
+            const el = document.getElementById(id);
+            if (!el) { console.warn('Section not found:', id); return; }
+            el.scrollIntoView({ behavior: 'smooth' });
+            if (id === 'quiz') {
+                // FIX 10: Only init quiz if result is not showing (don't break finished state)
+                const resultHidden = document.getElementById('quiz-result').classList.contains('hidden');
+                if (resultHidden) renderQuestion();
+            }
+            if (id === 'simulator') setTimeout(initSimulatorChart, 400);
+        }
+
+        function toggleMobileMenu() {
+            document.getElementById('mobile-menu').classList.toggle('hidden');
+        }
+
+        // FIX 14: Real animated confetti
+        function launchConfetti() {
+            const colors = ['#0EA5E9','#FDE047','#22C55E','#F97316','#A855F7','#EF4444'];
+            for (let i = 0; i < 80; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece';
+                piece.style.cssText = `
+                    left: ${Math.random() * 100}vw;
+                    top: -10px;
+                    background: ${colors[Math.floor(Math.random() * colors.length)]};
+                    width: ${6 + Math.random() * 8}px;
+                    height: ${6 + Math.random() * 8}px;
+                    border-radius: ${Math.random() > 0.5 ? '50%' : '2px'};
+                    animation-duration: ${1.5 + Math.random() * 2}s;
+                    animation-delay: ${Math.random() * 0.8}s;
+                `;
+                document.body.appendChild(piece);
+                setTimeout(() => piece.remove(), 4000);
+            }
+        }
+
+        // ==================== PORTFOLIO DATA ====================
+        let portfolioLoans = JSON.parse(localStorage.getItem('cp_loans')) || [];
+        let portfolioCards = JSON.parse(localStorage.getItem('cp_cards')) || [];
+
+        function savePortfolioData() {
+            localStorage.setItem('cp_loans', JSON.stringify(portfolioLoans));
+            localStorage.setItem('cp_cards', JSON.stringify(portfolioCards));
+        }
+
+        // ── LOAN MODAL ──────────────────────────────────────────
+        function openAddLoanModal() {
+            document.getElementById('add-loan-modal').classList.remove('hidden');
+            document.getElementById('add-loan-modal').classList.add('flex');
+        }
+        function closeAddLoanModal() {
+            document.getElementById('add-loan-modal').classList.add('hidden');
+            document.getElementById('add-loan-modal').classList.remove('flex');
+            ['loan-lender','loan-amount','loan-emi','loan-remaining','loan-due-date','loan-rate','loan-missed'].forEach(id=>{
+                const el=document.getElementById(id); if(el) el.value='';
+            });
+        }
+
+        function saveLoan() {
+            const type    = document.getElementById('loan-type').value;
+            const lender  = document.getElementById('loan-lender').value.trim() || 'Unknown';
+            const amount  = parseFloat(document.getElementById('loan-amount').value) || 0;
+            const emi     = parseFloat(document.getElementById('loan-emi').value) || 0;
+            const rem     = parseInt(document.getElementById('loan-remaining').value) || 0;
+            const due     = document.getElementById('loan-due-date').value;
+            const rate    = parseFloat(document.getElementById('loan-rate').value) || 0;
+            const missed  = parseInt(document.getElementById('loan-missed').value) || 0;
+            if (!amount || !emi) { alert('Please enter at least the loan amount and monthly EMI.'); return; }
+            portfolioLoans.push({ id: Date.now(), type, lender, amount, emi, rem, due, rate, missed });
+            savePortfolioData();
+            closeAddLoanModal();
+            renderPortfolio();
+        }
+
+        // ── CARD MODAL ──────────────────────────────────────────
+        function openAddCardModal() {
+            document.getElementById('add-card-modal').classList.remove('hidden');
+            document.getElementById('add-card-modal').classList.add('flex');
+        }
+        function closeAddCardModal() {
+            document.getElementById('add-card-modal').classList.add('hidden');
+            document.getElementById('add-card-modal').classList.remove('flex');
+            ['card-name','card-limit','card-outstanding','card-min-due','card-due-day'].forEach(id=>{
+                const el=document.getElementById(id); if(el) el.value='';
+            });
+        }
+
+        function saveCard() {
+            const bank    = document.getElementById('card-bank').value;
+            const name    = document.getElementById('card-name').value.trim() || 'Credit Card';
+            const limit   = parseFloat(document.getElementById('card-limit').value) || 0;
+            const outstanding = parseFloat(document.getElementById('card-outstanding').value) || 0;
+            const minDue  = parseFloat(document.getElementById('card-min-due').value) || 0;
+            const dueDay  = parseInt(document.getElementById('card-due-day').value) || 1;
+            const status  = document.getElementById('card-status').value;
+            if (!limit) { alert('Please enter the credit limit.'); return; }
+            portfolioCards.push({ id: Date.now(), bank, name, limit, outstanding, minDue, dueDay, status });
+            savePortfolioData();
+            closeAddCardModal();
+            renderPortfolio();
+        }
+
+        // ── DELETE ──────────────────────────────────────────────
+        function deleteLoan(id) {
+            if (!confirm('Remove this loan from your portfolio?')) return;
+            portfolioLoans = portfolioLoans.filter(l => l.id !== id);
+            savePortfolioData(); renderPortfolio();
+        }
+        function deleteCard(id) {
+            if (!confirm('Remove this card from your portfolio?')) return;
+            portfolioCards = portfolioCards.filter(c => c.id !== id);
+            savePortfolioData(); renderPortfolio();
+        }
+
+        // ── RENDER ──────────────────────────────────────────────
+        function fmtINR(n) {
+            if (n >= 100000) return '₹' + (n/100000).toFixed(1) + 'L';
+            if (n >= 1000)   return '₹' + (n/1000).toFixed(1) + 'K';
+            return '₹' + n;
+        }
+
+        function renderPortfolio() {
+            const totalEMI = portfolioLoans.reduce((s,l)=>s+l.emi,0) +
+                             portfolioCards.reduce((s,c)=>s+c.minDue,0);
+            const overdueLoans = portfolioLoans.filter(l=>l.missed>0).length;
+            const overdueCards = portfolioCards.filter(c=>c.status==='overdue').length;
+
+            document.getElementById('pf-total-loans').textContent = portfolioLoans.length;
+            document.getElementById('pf-total-cards').textContent = portfolioCards.length;
+            document.getElementById('pf-overdue').textContent    = overdueLoans + overdueCards;
+            document.getElementById('pf-monthly-emi').textContent = fmtINR(totalEMI);
+
+            // Loans
+            const loansList = document.getElementById('loans-list');
+            if (portfolioLoans.length === 0) {
+                loansList.innerHTML = '<div class="text-center text-white/40 py-8 text-sm">No loans added yet. Click "+ Add Loan" to begin tracking.</div>';
+            } else {
+                loansList.innerHTML = portfolioLoans.map(l => {
+                    const isOverdue = l.missed > 0;
+                    const dueDisplay = l.due ? new Date(l.due).toLocaleDateString('en-IN',{day:'numeric',month:'short'}) : '—';
+                    const today = new Date();
+                    const dueDate = l.due ? new Date(l.due) : null;
+                    const daysLeft = dueDate ? Math.ceil((dueDate - today) / 86400000) : null;
+                    let dueTag = '';
+                    if (daysLeft !== null) {
+                        if (daysLeft < 0) dueTag = `<span class="overdue-badge bg-red-500/20 text-red-400 text-xs px-2 py-0.5 rounded-full font-bold">OVERDUE</span>`;
+                        else if (daysLeft <= 5) dueTag = `<span class="bg-orange-500/20 text-orange-300 text-xs px-2 py-0.5 rounded-full font-bold">Due in ${daysLeft}d</span>`;
+                        else dueTag = `<span class="bg-green-500/20 text-green-400 text-xs px-2 py-0.5 rounded-full">Due ${dueDisplay}</span>`;
+                    }
+                    return `<div class="loan-card rounded-2xl p-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2 mb-1 flex-wrap">
+                                    <span class="font-bold text-white text-sm">${l.type}</span>
+                                    <span class="text-white/40 text-xs">• ${l.lender}</span>
+                                    ${isOverdue ? `<span class="overdue-badge bg-red-500/20 text-red-400 text-xs px-2 py-0.5 rounded-full font-bold">⚠ ${l.missed} Missed</span>` : ''}
+                                </div>
+                                <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs text-white/60 mt-1">
+                                    <span>Principal: <strong class="text-white">${fmtINR(l.amount)}</strong></span>
+                                    <span>EMI: <strong class="text-[#0EA5E9]">${fmtINR(l.emi)}/mo</strong></span>
+                                    <span>Remaining: <strong class="text-white">${l.rem} EMIs</strong></span>
+                                    ${l.rate ? `<span>Rate: <strong class="text-white">${l.rate}%</strong></span>` : ''}
+                                </div>
+                                <div class="mt-2">${dueTag}</div>
+                            </div>
+                            <button onclick="deleteLoan(${l.id})" class="text-white/20 hover:text-red-400 text-lg transition-colors mt-1">✕</button>
+                        </div>
+                        ${l.rem > 0 ? `<div class="mt-3">
+                            <div class="flex justify-between text-xs text-white/40 mb-1"><span>Repayment Progress</span><span>${Math.max(0,100-Math.round((l.rem/(l.rem+1))*100))}%</span></div>
+                            <div class="h-1.5 bg-[#1E40AF] rounded-full"><div class="h-1.5 bg-[#0EA5E9] rounded-full" style="width:${Math.min(100,100-Math.round((l.rem/48)*100))}%"></div></div>
+                        </div>` : ''}
+                    </div>`;
+                }).join('');
+            }
+
+            // Cards
+            const cardsList = document.getElementById('cards-list');
+            if (portfolioCards.length === 0) {
+                cardsList.innerHTML = '<div class="text-center text-white/40 py-8 text-sm">No credit cards added yet. Click "+ Add Card" to track utilization.</div>';
+            } else {
+                cardsList.innerHTML = portfolioCards.map(c => {
+                    const util = c.limit > 0 ? Math.round((c.outstanding / c.limit) * 100) : 0;
+                    const utilClass = util < 30 ? 'util-bar-green' : util < 60 ? 'util-bar-yellow' : 'util-bar-red';
+                    const utilColor = util < 30 ? 'text-green-400' : util < 60 ? 'text-yellow-300' : 'text-red-400';
+                    const statusBadge = c.status === 'overdue'
+                        ? '<span class="overdue-badge bg-red-500/20 text-red-400 text-xs px-2 py-0.5 rounded-full font-bold">⚠ Overdue</span>'
+                        : c.status === 'minpaid'
+                        ? '<span class="bg-yellow-500/20 text-yellow-300 text-xs px-2 py-0.5 rounded-full">Min Paid</span>'
+                        : '<span class="bg-green-500/20 text-green-400 text-xs px-2 py-0.5 rounded-full">Current ✓</span>';
+                    return `<div class="credit-card-visual">
+                        <button onclick="deleteCard(${c.id})" class="absolute top-3 right-3 text-white/30 hover:text-red-400 transition-colors text-sm">✕</button>
+                        <div class="text-xs text-white/60 font-medium mb-1">${c.bank}</div>
+                        <div class="font-bold text-white text-lg mb-3">${c.name}</div>
+                        <div class="flex justify-between items-end">
+                            <div>
+                                <div class="text-xs text-white/50">Outstanding</div>
+                                <div class="font-bold text-white">${fmtINR(c.outstanding)}</div>
+                                <div class="text-xs text-white/40">of ${fmtINR(c.limit)} limit</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="${utilColor} font-bold text-2xl">${util}%</div>
+                                <div class="text-xs text-white/50">Utilization</div>
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <div class="h-2 bg-white/10 rounded-full overflow-hidden">
+                                <div class="${utilClass} h-2 rounded-full transition-all" style="width:${Math.min(100,util)}%"></div>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between mt-3">
+                            ${statusBadge}
+                            <span class="text-xs text-white/50">Min Due: <strong class="text-white">${fmtINR(c.minDue)}</strong> • Day ${c.dueDay}</span>
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+
+            // Timeline
+            renderInstallmentTimeline();
+            renderHealthScore();
+        }
+
+        function renderInstallmentTimeline() {
+            const container = document.getElementById('installments-timeline');
+            const today = new Date();
+            const events = [];
+
+            portfolioLoans.forEach(l => {
+                if (!l.due) return;
+                const d = new Date(l.due);
+                const daysLeft = Math.ceil((d - today) / 86400000);
+                events.push({ label: `${l.type} EMI — ${l.lender}`, amount: l.emi, daysLeft, due: l.due, missed: l.missed > 0, type: 'loan' });
+            });
+
+            portfolioCards.forEach(c => {
+                const d = new Date(today.getFullYear(), today.getMonth(), c.dueDay);
+                if (d < today) d.setMonth(d.getMonth() + 1);
+                const daysLeft = Math.ceil((d - today) / 86400000);
+                events.push({ label: `${c.bank} ${c.name} Bill`, amount: c.minDue, daysLeft, due: d.toISOString().slice(0,10), missed: c.status === 'overdue', type: 'card' });
+            });
+
+            if (events.length === 0) {
+                container.innerHTML = '<div class="text-center text-white/40 py-6 text-sm">Add loans or credit cards to see your installment calendar here.</div>';
+                return;
+            }
+
+            events.sort((a,b) => a.daysLeft - b.daysLeft);
+
+            container.innerHTML = events.map(ev => {
+                let statusClass, statusText, icon;
+                if (ev.missed || ev.daysLeft < 0) {
+                    statusClass = 'border-l-4 border-red-500 bg-red-500/10';
+                    statusText  = `<span class="overdue-badge text-red-400 font-bold text-xs">⚠ OVERDUE — Pay Immediately</span>`;
+                    icon = '🔴';
+                } else if (ev.daysLeft <= 3) {
+                    statusClass = 'border-l-4 border-orange-400 bg-orange-500/10';
+                    statusText  = `<span class="text-orange-300 font-bold text-xs">🔥 Due in ${ev.daysLeft} day${ev.daysLeft===1?'':'s'}</span>`;
+                    icon = '🟠';
+                } else if (ev.daysLeft <= 7) {
+                    statusClass = 'border-l-4 border-yellow-400 bg-yellow-500/10';
+                    statusText  = `<span class="text-yellow-300 text-xs font-medium">⏰ Due in ${ev.daysLeft} days</span>`;
+                    icon = '🟡';
+                } else {
+                    statusClass = 'border-l-4 border-green-500 bg-green-500/5';
+                    statusText  = `<span class="text-green-400 text-xs">✅ Due in ${ev.daysLeft} days</span>`;
+                    icon = '🟢';
+                }
+                const dueFormatted = new Date(ev.due).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+                return `<div class="rounded-2xl p-4 flex items-center justify-between gap-4 ${statusClass}">
+                    <div class="flex items-center gap-3">
+                        <span class="text-lg">${icon}</span>
+                        <div>
+                            <div class="font-semibold text-white text-sm">${ev.label}</div>
+                            <div class="text-xs text-white/50 mt-0.5">${dueFormatted} &nbsp;•&nbsp; ${statusText}</div>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="font-bold text-white">${fmtINR(ev.amount)}</div>
+                        <div class="text-xs text-white/40">${ev.type === 'card' ? 'Min Due' : 'EMI'}</div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderHealthScore() {
+            if (portfolioLoans.length === 0 && portfolioCards.length === 0) {
+                document.getElementById('health-score-display').textContent = '—';
+                document.getElementById('health-score-display').className = 'text-6xl font-bold heading-font text-white/30';
+                document.getElementById('health-bar').style.width = '0%';
+                document.getElementById('health-label').textContent = 'Add your loans and cards to calculate your financial health.';
+                return;
+            }
+            let score = 100;
+            const overdueCount = portfolioLoans.filter(l=>l.missed>0).length + portfolioCards.filter(c=>c.status==='overdue').length;
+            const totalCards = portfolioCards.length;
+            const avgUtil = totalCards > 0 ? portfolioCards.reduce((s,c)=>s+(c.outstanding/c.limit)*100,0)/totalCards : 0;
+            const totalLoans = portfolioLoans.length;
+            score -= overdueCount * 20;
+            if (avgUtil > 60) score -= 25;
+            else if (avgUtil > 30) score -= 12;
+            if (totalLoans > 3) score -= (totalLoans - 3) * 8;
+            score = Math.max(0, Math.min(100, score));
+            const el = document.getElementById('health-score-display');
+            el.textContent = score + '%';
+            const bar = document.getElementById('health-bar');
+            bar.style.width = score + '%';
+            let color, label;
+            if (score >= 80) { color = '#22C55E'; label = '✅ Excellent financial discipline! Your portfolio is healthy.'; }
+            else if (score >= 60) { color = '#FDE047'; label = '⚠️ Good, but watch your utilization or overdue EMIs.'; }
+            else if (score >= 40) { color = '#F97316'; label = '🔥 Needs attention — address overdue payments immediately.'; }
+            else { color = '#EF4444'; label = '🚨 Critical — too many overdue EMIs or high utilization is hurting your credit.'; }
+            el.style.color = color;
+            bar.style.background = color;
+            document.getElementById('health-label').textContent = label;
+        }
+
+        // ==================== CREDIT SCORE CALCULATOR ====================
+        let currentCalcStep = 1;
+
+        function calcNextStep(step) {
+            document.getElementById(`calc-step-${currentCalcStep}`).classList.add('hidden');
+            currentCalcStep = step;
+            document.getElementById(`calc-step-${step}`).classList.remove('hidden');
+            // Update step indicators
+            for (let i = 1; i <= 5; i++) {
+                const circle = document.getElementById(`step-circle-${i}`);
+                if (!circle) continue;
+                circle.classList.toggle('bg-[#0EA5E9]', i <= step);
+                circle.classList.toggle('bg-[#1E40AF]', i > step);
+                const bar = document.getElementById(`step-bar-${i}`);
+                if (bar) bar.style.background = i < step ? '#0EA5E9' : '#1E40AF';
+            }
+        }
+
+        function calculateCreditScore() {
+            // Gather all inputs
+            const employment = document.getElementById('calc-employment').value;
+            const income     = parseFloat(document.getElementById('calc-income').value) || 0;
+            const expenses   = parseFloat(document.getElementById('calc-expenses').value) || 0;
+            const balance    = parseFloat(document.getElementById('calc-balance').value) || 0;
+            const upi        = parseInt(document.getElementById('calc-upi').value) || 0;
+            const activeLoans= parseInt(document.getElementById('calc-active-loans').value) || 0;
+            const cardsCount = parseInt(document.getElementById('calc-cards-count').value) || 0;
+            const emi        = parseFloat(document.getElementById('calc-emi').value) || 0;
+            const missed     = parseInt(document.getElementById('calc-missed').value) || 0;
+            const util       = parseFloat(document.getElementById('calc-util').value) || 0;
+            const inquiries  = parseInt(document.getElementById('calc-inquiries').value) || 0;
+            const ageVal     = parseInt(document.getElementById('calc-age').value) || 0;
+            const defVal     = parseInt(document.getElementById('calc-default').value) || 0;
+            const panVal     = parseInt(document.getElementById('calc-pan').value) || 0;
+            const aadhaarVal = parseInt(document.getElementById('calc-aadhaar').value) || 0;
+            const itrVal     = parseInt(document.getElementById('calc-itr').value) || 0;
+            const form26     = parseInt(document.getElementById('calc-form26').value) || 0;
+            const propVal    = parseInt(document.getElementById('calc-property').value) || 0;
+            const insurance  = parseInt(document.getElementById('calc-insurance').value) || 0;
+
+            // Score calculation model (educational estimate)
+            let score = 550; // base
+            const tips = [];
+            const breakdown = {};
+
+            // 1. Payment History (35%)
+            let paymentScore = 100;
+            paymentScore -= missed * 15;
+            if (defVal === 1) paymentScore -= 30;
+            if (defVal === 2) paymentScore -= 60;
+            paymentScore = Math.max(0, Math.min(100, paymentScore));
+            score += Math.round(paymentScore * 1.2);
+            breakdown['Payment History'] = { score: paymentScore, weight: '35%', color: paymentScore > 60 ? '#22C55E' : paymentScore > 30 ? '#FDE047' : '#EF4444' };
+            if (missed > 0) tips.push({ icon:'🔴', tip:`You have ${missed} missed EMI(s). Set up auto-pay immediately — each missed payment can drop your score by 30–50 points.` });
+            if (defVal > 0) tips.push({ icon:'🔴', tip:'Loan default severely impacts your score for up to 7 years. Work with your lender on a settlement plan.' });
+
+            // 2. Credit Utilization (30%)
+            let utilScore = 100;
+            if (util > 90) utilScore = 10;
+            else if (util > 60) utilScore = 40;
+            else if (util > 30) utilScore = 70;
+            score += Math.round(utilScore * 0.9);
+            breakdown['Credit Utilization'] = { score: utilScore, weight: '30%', color: utilScore > 60 ? '#22C55E' : utilScore > 30 ? '#FDE047' : '#EF4444' };
+            if (util > 30) tips.push({ icon:'🟡', tip:`Your utilization is ${util}%. Keep it under 30% — pay down outstanding balances before the billing cycle closes.` });
+
+            // 3. Credit Age (15%)
+            const ageScore = [0, 20, 45, 70, 85, 100][ageVal] || 0;
+            score += Math.round(ageScore * 0.4);
+            breakdown['Credit Age'] = { score: ageScore, weight: '15%', color: ageScore > 60 ? '#22C55E' : ageScore > 30 ? '#FDE047' : '#EF4444' };
+            if (ageVal < 2) tips.push({ icon:'🟡', tip:'Your credit history is short. Keep your oldest card active to build age — even with zero usage.' });
+
+            // 4. Credit Mix (10%)
+            const mix = (activeLoans > 0 ? 50 : 0) + (cardsCount > 0 ? 50 : 0);
+            score += Math.round(mix * 0.25);
+            breakdown['Credit Mix'] = { score: mix, weight: '10%', color: mix > 60 ? '#22C55E' : '#FDE047' };
+
+            // 5. New Inquiries (10%)
+            let inquiryScore = 100;
+            if (inquiries > 6) inquiryScore = 10;
+            else if (inquiries > 3) inquiryScore = 50;
+            else if (inquiries > 1) inquiryScore = 80;
+            score += Math.round(inquiryScore * 0.2);
+            breakdown['New Inquiries'] = { score: inquiryScore, weight: '10%', color: inquiryScore > 60 ? '#22C55E' : inquiryScore > 30 ? '#FDE047' : '#EF4444' };
+            if (inquiries > 3) tips.push({ icon:'🟠', tip:`${inquiries} loan applications in 6 months creates too many hard enquiries. Wait 6+ months before applying again.` });
+
+            // Income bonuses
+            const incomeRatio = income > 0 ? expenses / income : 1;
+            if (income > 50000) score += 20;
+            else if (income > 25000) score += 10;
+            if (incomeRatio < 0.4) score += 15;
+            if (balance > income * 0.3) score += 10;
+            if (upi >= 3) score += 8;
+
+            // KYC bonuses
+            score += panVal * 5;
+            score += aadhaarVal * 5;
+            score += itrVal * 10;
+            score += form26 * 5;
+            score += propVal * 10;
+            score += insurance * 5;
+
+            // Employment bonuses
+            if (employment === 'Salaried') score += 20;
+            else if (employment === 'Business Owner') score += 15;
+            else if (employment === 'Self-Employed') score += 10;
+
+            // Clamp to CIBIL range
+            score = Math.max(300, Math.min(900, score));
+
+            // Tips for good practices
+            if (panVal < 3) tips.push({ icon:'🟢', tip:'Link your PAN with Aadhaar and bank account. This boosts lender trust and can add 20–30 points to alternative scoring.' });
+            if (itrVal === 0) tips.push({ icon:'🟢', tip:'Start filing your ITR (Income Tax Return). Even nil returns help build a financial track record with lenders.' });
+            if (emi > 0 && income > 0 && emi/income > 0.5) tips.push({ icon:'🔴', tip:'Your EMI-to-income ratio exceeds 50%. Lenders prefer it below 40%. Consider prepaying some loans.' });
+            if (tips.length === 0) tips.push({ icon:'🟢', tip:'Great job! Maintain your current habits — pay on time, keep utilization low, and avoid unnecessary loan applications.' });
+
+            // Determine band
+            let band, emoji;
+            if (score >= 800) { band = '🟢 Excellent — Best loan rates available!'; emoji = '🏆'; }
+            else if (score >= 750) { band = '🟢 Very Good — Loan approval highly likely'; emoji = '😄'; }
+            else if (score >= 700) { band = '🟡 Good — Approved with standard rates'; emoji = '😊'; }
+            else if (score >= 650) { band = '🟠 Fair — Possible approval at higher rates'; emoji = '🤔'; }
+            else if (score >= 550) { band = '🔴 Poor — Likely rejection; work on improvements'; emoji = '😟'; }
+            else { band = '🚨 Very Poor — Focus on payment history first'; emoji = '😰'; }
+
+            // Render result
+            document.getElementById('calc-score-number').textContent = score;
+            document.getElementById('calc-score-band').textContent = band;
+            document.getElementById('calc-result-emoji').textContent = emoji;
+
+            const bkEl = document.getElementById('calc-breakdown');
+            bkEl.innerHTML = Object.entries(breakdown).map(([key, val]) =>
+                `<div class="bg-[#1E40AF] rounded-2xl p-4 border border-[#2E5AC4]">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-sm font-semibold text-white">${key}</span>
+                        <span class="text-xs text-white/50">${val.weight}</span>
+                    </div>
+                    <div class="h-2 bg-[#0F172A] rounded-full overflow-hidden mb-1">
+                        <div class="h-2 rounded-full transition-all" style="width:${val.score}%;background:${val.color}"></div>
+                    </div>
+                    <div class="text-xs font-bold" style="color:${val.color}">${val.score}/100</div>
+                </div>`
+            ).join('');
+
+            const tipsEl = document.getElementById('calc-tips-list');
+            tipsEl.innerHTML = tips.map(t =>
+                `<div class="flex items-start gap-3 py-2 border-b border-white/10 last:border-0">
+                    <span class="text-base mt-0.5">${t.icon}</span>
+                    <span class="text-sm text-white/80">${t.tip}</span>
+                </div>`
+            ).join('');
+
+            if (score >= 700) launchConfetti();
+            calcNextStep(5);
+        }
+
+        // ==================== INIT ====================
+        window.onload = () => {
+            initQuiz();
+            loadTodos();
+            renderPortfolio();
+        };
+    </script>
+</body>
+</html>
